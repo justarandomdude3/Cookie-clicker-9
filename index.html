@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cookie Clicker Prestige</title>
+<style>
+  body { font-family: Arial; text-align:center; background:#f8e6c8; }
+  #cookie { font-size:48px; padding:30px 60px; margin:20px; cursor:pointer; background:#d2691e; color:white; border-radius:20px; }
+  .section { margin:20px; padding:10px; background:#fff3e0; border-radius:10px; display:inline-block; min-width:300px; }
+  button { margin:5px; padding:8px 16px; cursor:pointer; border-radius:8px; }
+  h2,h3 { margin-top:0; }
+</style>
+</head>
+<body>
+<h1>Cookie Clicker Prestige Edition</h1>
+<h2 id="winText"></h2>
+<h2>Cookies: <span id="score">0</span></h2>
+<h3>Total CPS: <span id="totalCPS">0</span></h3>
+<button id="cookie">Click Me!</button>
+
+<div class="section">
+<h2>Click Upgrades</h2>
+<div id="clickUpgrades"></div>
+</div>
+
+<div class="section">
+<h2>Multipliers</h2>
+<div id="multipliers"></div>
+</div>
+
+<div class="section">
+<h2>Auto Clickers</h2>
+<div id="autoClickers"></div>
+</div>
+
+<div class="section">
+<h2>Prestige</h2>
+<p>Prestige Multiplier: <span id="prestigePoints">1</span>x</p>
+<button onclick="prestige()">Prestige</button>
+<h3>Prestige Multipliers</h3>
+<div id="prestigeMultipliers"></div>
+<h3>Prestige Towers</h3>
+<div id="prestigeAutoClickers"></div>
+</div>
+
+<script>
+// --- Big Number Formatting ---
+function formatBigInt(n){
+  const threshold = 1000000000n;
+  if(n<threshold) return n.toString();
+  const str = n.toString();
+  const exp = str.length-1;
+  const firstDigits = str.slice(0,3);
+  return `${firstDigits}e+${exp}`;
+}
+
+// --- Game State ---
+let score=0n, clickPower=1n, multiplier=1n, prestigeMultiplier=1n;
+let currentWinIndex=0;
+let winGoals=[10n**100n,10n**100n,10n**200n,10n**300n];
+
+let clickUpgrades=[
+  {bonus:1n,cost:10n},{bonus:2n,cost:50n},{bonus:3n,cost:200n},{bonus:4n,cost:1000n},
+  {bonus:5n,cost:5000n},{bonus:6n,cost:20000n},{bonus:7n,cost:100000n},{bonus:8n,cost:500000n},
+  {bonus:9n,cost:2000000n},{bonus:10n,cost:10000000n}
+];
+
+let multipliers=[
+  {name:"x2 Multiplier",cost:100n,factor:2n},
+  {name:"x3 Multiplier",cost:300n,factor:3n},
+  {name:"x4 Multiplier",cost:1200n,factor:4n},
+  {name:"x5 Multiplier",cost:6000n,factor:5n}
+];
+
+let autoClickers=[
+  {name:"Cursor",cost:15n,cps:1n,amount:0n},{name:"Grandma",cost:100n,cps:5n,amount:0n},
+  {name:"Farm",cost:1100n,cps:50n,amount:0n},{name:"Factory",cost:12000n,cps:200n,amount:0n},
+  {name:"Bank",cost:100000n,cps:1000n,amount:0n},{name:"Temple",cost:1000000n,cps:5000n,amount:0n},
+  {name:"Wizard Tower",cost:10000000n,cps:20000n,amount:0n},{name:"Shipment",cost:100000000n,cps:50000n,amount:0n},
+  {name:"Alchemy Lab",cost:1000000000n,cps:100000n,amount:0n},{name:"Portal",cost:10000000000n,cps:500000n,amount:0n}
+];
+
+let prestigeMultipliers=[
+  {name:"x10 Multiplier",cost:1000000000n,factor:10n,bought:0},
+  {name:"x20 Multiplier",cost:10000000000n,factor:20n,bought:0},
+  {name:"x40 Multiplier",cost:100000000000n,factor:40n,bought:0},
+  {name:"x80 Multiplier",cost:1000000000000n,factor:80n,bought:0}
+];
+
+let prestigeTier2Multipliers=[
+  {name:"x160 Multiplier",cost:10000000000000000n,factor:160n,bought:0},
+  {name:"x320 Multiplier",cost:100000000000000000n,factor:320n,bought:0}
+];
+
+let prestigeTier3Multipliers=[
+  {name:"x640 Multiplier",cost:1000000000000000000n,factor:640n,bought:0},
+  {name:"x1280 Multiplier",cost:10000000000000000000n,factor:1280n,bought:0}
+];
+
+let prestigeAutoClickers=[
+  {name:"Prestige Mine",cost:100000000000000n,cps:20000000000000n,amount:0n},
+  {name:"Prestige City",cost:1000000000000000n,cps:200000000000000n,amount:0n}
+];
+
+let prestigeTier2Towers=[
+  {name:"Tier2 Mine",cost:1000000000000000n,cps:200000000000000n,amount:0n},
+  {name:"Tier2 Factory",cost:5000000000000000n,cps:1000000000000000n,amount:0n}
+];
+
+let prestigeTier3Towers=[
+  {name:"Tier3 Portal",cost:1000000000000000000n,cps:1000000000000000000n,amount:0n}
+];
+
+// --- Core Functions ---
+function clickCookie(){score+=clickPower*multiplier*prestigeMultiplier;updateDisplay();}
+
+function buyClickUpgrade(i){let u=clickUpgrades[i];if(score>=u.cost){score-=u.cost;clickPower+=u.bonus;u.cost=(u.cost*12n)/10n;updateDisplay();}}
+function buyMultiplier(i){let m=multipliers[i];if(score>=m.cost){score-=m.cost;multiplier*=m.factor;m.cost*=3n;updateDisplay();}}
+function buyAutoClicker(i){let ac=autoClickers[i];if(score>=ac.cost){score-=ac.cost;ac.amount+=1n;ac.cost=(ac.cost*12n)/10n;updateDisplay();}}
+function buyPrestigeMultiplier(i){let m=prestigeMultipliers[i];if(score>=m.cost){score-=m.cost;prestigeMultiplier*=m.factor;m.bought++;m.cost*=3n;updateDisplay();}}
+function buyPrestigeAutoClicker(i){let ac=prestigeAutoClickers[i];if(score>=ac.cost){score-=ac.cost;ac.amount+=1n;ac.cps=ac.cost/5n;ac.cost*=5n;updateDisplay();}}
+
+function prestige(){
+  prestigeMultiplier+=score/1000000n;
+  score=0n;
+  clickPower=1n;
+  multiplier=1n;
+  clickUpgrades.forEach(c=>c.cost=c.bonus*10n);
+  multipliers=[{name:"x2 Multiplier",cost:100n,factor:2n},{name:"x3 Multiplier",cost:300n,factor:3n},{name:"x4 Multiplier",cost:1200n,factor:4n},{name:"x5 Multiplier",cost:6000n,factor:5n}];
+  autoClickers.forEach(c=>c.amount=0n);
+  updateDisplay();
+}
+
+function unlockPrestigeTier(){
+  if(currentWinIndex===1){prestigeAutoClickers.push(...prestigeTier2Towers);prestigeMultipliers.push(...prestigeTier2Multipliers);}
+  else if(currentWinIndex===2){prestigeAutoClickers.push(...prestigeTier3Towers);prestigeMultipliers.push(...prestigeTier3Multipliers);}
+}
+
+function resetGame(){
+  alert("You win!");
+  score=0n;
+  currentWinIndex++;
+  unlockPrestigeTier();
+  clickPower=1n;multiplier=1n;
+  updateDisplay();
+}
+
+// --- Display Update ---
+function updateDisplay(){
+  document.getElementById("score").innerText=formatBigInt(score);
+  // Click upgrades
+  let cuDiv=document.getElementById("clickUpgrades");cuDiv.innerHTML="";
+  clickUpgrades.forEach((cu,i)=>{let btn=document.createElement("button");btn.innerText=`+${cu.bonus} Click (Cost: ${formatBigInt(cu.cost)})`;btn.onclick=()=>buyClickUpgrade(i);cuDiv.appendChild(btn);});
+  // Multipliers
+  let mDiv=document.getElementById("multipliers");mDiv.innerHTML="";
+  multipliers.forEach((m,i)=>{let btn=document.createElement("button");btn.innerText=`${m.name} (Cost: ${formatBigInt(m.cost)})`;btn.onclick=()=>buyMultiplier(i);mDiv.appendChild(btn);});
+  // Auto clickers
+  let acDiv=document.getElementById("autoClickers");acDiv.innerHTML="";
+  autoClickers.forEach((ac,i)=>{let btn=document.createElement("button");btn.innerText=`${ac.name} x${ac.amount} (Cost: ${formatBigInt(ac.cost)}, +${formatBigInt(ac.cps*ac.amount)} per sec)`;btn.onclick=()=>buyAutoClicker(i);acDiv.appendChild(btn);});
+  // Prestige multipliers
+  let pmDiv=document.getElementById("prestigeMultipliers");pmDiv.innerHTML="";
+  prestigeMultipliers.forEach((m,i)=>{let btn=document.createElement("button");btn.innerText=`${m.name} (Cost: ${formatBigInt(m.cost)})`;btn.onclick=()=>buyPrestigeMultiplier(i);pmDiv.appendChild(btn);});
+  // Prestige towers
+  let patDiv=document.getElementById("prestigeAutoClickers");patDiv.innerHTML="";
+  prestigeAutoClickers.forEach((ac,i)=>{let btn=document.createElement("button");btn.innerText=`${ac.name} x${ac.amount} (Cost: ${formatBigInt(ac.cost)}, +${formatBigInt(ac.cps*ac.amount)} per sec)`;btn.onclick=()=>buyPrestigeAutoClicker(i);patDiv.appendChild(btn);});
+  // Win text
+  document.getElementById("winText").innerText=`Cookies needed to win: ${formatBigInt(winGoals[currentWinIndex])}`;
+  // CPS display
+  let totalCPS=0n;
+  autoClickers.forEach(ac=>totalCPS+=ac.cps*ac.amount);
+  prestigeAutoClickers.forEach(ac=>totalCPS+=ac.cps*ac.amount);
+  totalCPS*=prestigeMultiplier;
+  document.getElementById("totalCPS").innerText=formatBigInt(totalCPS);
+  document.getElementById("prestigePoints").innerText=prestigeMultiplier.toString();
+}
+
+// --- Passive Income ---
+setInterval(()=>{
+  let total=0n;
+  autoClickers.forEach(ac=>total+=ac.cps*ac.amount);
+  prestigeAutoClickers.forEach(ac=>total+=ac.cps*ac.amount);
+  score+=total*prestigeMultiplier;
+  updateDisplay();
+  if(score>=winGoals[currentWinIndex]) resetGame();
+  saveGame();
+},1000);
+
+// --- Save / Load ---
+function saveGame(){localStorage.setItem("cookieSave",JSON.stringify({score:score.toString(),clickPower:clickPower.toString(),multiplier:multiplier.toString(),prestigeMultiplier:prestigeMultiplier.toString(),currentWinIndex,clickUpgrades,multipliers,autoClickers,prestigeMultipliers,prestigeAutoClickers}));}
+function loadGame(){let d=localStorage.getItem("cookieSave");if(!d) return;let s=JSON.parse(d);score=BigInt(s.score);clickPower=BigInt(s.clickPower);multiplier=BigInt(s.multiplier);prestigeMultiplier=BigInt(s.prestigeMultiplier);currentWinIndex=s.currentWinIndex;clickUpgrades=s.clickUpgrades;multipliers=s.multipliers;autoClickers=s.autoClickers;prestigeMultipliers=s.prestigeMultipliers;prestigeAutoClickers=s.prestigeAutoClickers;updateDisplay();}
+
+document.getElementById("cookie").onclick=clickCookie;
+loadGame();
+updateDisplay();
+</script>
+</body>
+</html>
